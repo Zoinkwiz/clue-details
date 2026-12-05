@@ -69,16 +69,14 @@ public class ClueGroundMatchingTest
 	}
 
 	@Test
-	public void relogKeepsFreshDropInStack()
+	public void relogKeepsFreshDropOnLargerStack()
 	{
-		ClueInstance older = settled(1, 5843);
-		ClueInstance fresh = freshDrop(2, 6080);
-		older.detachTileItem();
-		fresh.detachTileItem();
+		List<ClueInstance> stored = List.of(settled(1, 1000), settled(2, 1300), freshDrop(3, 2004));
+		stored.forEach(ClueInstance::detachTileItem);
 
-		List<ClueInstance> result = match(List.of(older, fresh), item(5839), item(6074));
+		List<ClueInstance> result = match(stored, item(996), item(1296), item(1998));
 
-		assertEquals(List.of(List.of(1), List.of(2)), ids(result));
+		assertEquals(List.of(List.of(1), List.of(2), List.of(3)), ids(result));
 	}
 
 	@Test
