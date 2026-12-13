@@ -25,11 +25,13 @@
 package com.cluedetails;
 
 import com.cluedetails.panels.ClueDetailsParentPanel;
+import com.cluedetails.panels.ItemDetails;
 import com.cluedetails.tools.ClueDetailsWorldMapPoint;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -44,12 +46,15 @@ import java.util.stream.Collectors;
 import java.util.TreeMap;
 import javax.inject.Inject;
 import javax.inject.Named;
+import javax.swing.*;
+
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.InventoryID;
+import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemID;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
@@ -76,8 +81,6 @@ import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.events.InfoBoxMenuClicked;
 import net.runelite.client.events.PluginMessage;
-import net.runelite.client.game.chatbox.ChatboxItemSearch;
-import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigManager;
@@ -149,9 +152,6 @@ public class ClueDetailsPlugin extends Plugin
 	private ClientToolbar clientToolbar;
 
 	@Inject
-	private ChatboxPanelManager chatboxPanelManager;
-
-	@Inject
 	private ClueDetailsSharingManager clueDetailsSharingManager;
 
 	@Inject
@@ -203,10 +203,6 @@ public class ClueDetailsPlugin extends Plugin
 
 	@Inject
 	@Getter
-	private ChatboxItemSearch itemSearch;
-
-	@Inject
-	@Getter
 	private Notifier notifier;
 
 	@Inject
@@ -252,6 +248,10 @@ public class ClueDetailsPlugin extends Plugin
 
 	private final HashSet<String> validFairyRings = new HashSet<>();
 
+	// Built on the client thread and read from the Swing thread, so it is only ever replaced whole
+	@Getter
+	private volatile List<ItemDetails> allItems = List.of();
+
 	@Override
 	protected void startUp() throws Exception
 	{
@@ -264,9 +264,11 @@ public class ClueDetailsPlugin extends Plugin
 
 		populateValidFairyRings();
 
+		populateAllItems();
+
 		final BufferedImage icon = ImageUtil.loadImageResource(getClass(), "/icon.png");
 
-		panel = new ClueDetailsParentPanel(configManager, gson, cluePreferenceManager, config, chatboxPanelManager, clueDetailsSharingManager, this);
+		panel = new ClueDetailsParentPanel(configManager, gson, cluePreferenceManager, config, clueDetailsSharingManager, this);
 		navButton = NavigationButton.builder()
 				.tooltip("Clue Details")
 				.icon(icon)
@@ -1019,5 +1021,36 @@ public class ClueDetailsPlugin extends Plugin
 			validFairyRings.add(fairyRing.name());
 		}
 		validFairyRings.add("HIDEOUT");
+	}
+
+	private void populateAllItems()
+	{
+		allItems = List.of();
+
+		clientThread.invoke(() ->
+		{
+			// Item definitions aren't available until the game cache has loaded
+			if (client.getGameState().ordinal() < GameState.LOGIN_SCREEN.ordinal())
+			{
+				return false;
+			}
+
+			List<ItemDetails> items = new ArrayList<>();
+			int maxId = client.getItemCount();
+			for (int id = 0; id < maxId; id++)
+			{
+				ItemComposition comp = itemManager.getItemComposition(id);
+				String name = comp.getName();
+				// Unnamed items report the literal name "null"
+				if (name != null && !name.equalsIgnoreCase("null") && comp.getNote() == -1 && comp.getPlaceholderTemplateId() == -1)
+				{
+					items.add(new ItemDetails(id, name, itemManager::getImage));
+				}
+			}
+
+			items.sort(Comparator.comparing(ItemDetails::getName));
+			allItems = Collections.unmodifiableList(items);
+			return true;
+		});
 	}
 }
