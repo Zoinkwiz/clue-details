@@ -161,11 +161,13 @@ class ItemPickerJTable extends JTable
 
     public void clearSelectedItems()
     {
+        boolean oldHasSelected = !selected.isEmpty();
         if (onItemDeselected != null)
         {
             selected.forEach(onItemDeselected);
         }
         selected.clear();
+        firePropertyChange("hasSelectedItems", oldHasSelected, false);
         repaint();
     }
 }

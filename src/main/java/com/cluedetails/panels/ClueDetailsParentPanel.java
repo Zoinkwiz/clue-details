@@ -294,7 +294,6 @@ public class ClueDetailsParentPanel extends PluginPanel
 		{
 			ListItem item = (ListItem) clueTableModel.getValueAt(rightClickedRow, 0);
 			Clues clue = item.getClue();
-			int clueItemId = clue.getItemID();
 			int clueClueID = clue.getClueID();
 
 			RuneliteColorPicker colorPicker = getColorPicker(clue.getDetailColor(configManager));
@@ -713,6 +712,11 @@ public class ClueDetailsParentPanel extends PluginPanel
 			List<Clues> visibleClues = getVisibleClues();
 			Set<Color> visibleColours = new HashSet<>();
 			visibleClues.forEach(c -> visibleColours.add(c.getDetailColor(configManager)));
+			if (visibleColours.isEmpty())
+			{
+				JOptionPane.showMessageDialog(this, "No clues match the current filter.", "Replace color", JOptionPane.INFORMATION_MESSAGE);
+				return;
+			}
 			Color[] colours = visibleColours.toArray(Color[]::new);
 
 			JComboBox<Color> colourList = new JComboBox<>(colours);
@@ -726,7 +730,7 @@ public class ClueDetailsParentPanel extends PluginPanel
 				JOptionPane.PLAIN_MESSAGE
 			);
 
-			if (confirm == 0)
+			if (confirm == 0 && colourList.getSelectedItem() != null)
 			{
 				Color prevColour = (Color) colourList.getSelectedItem();
 				List<Clues> affectedClues = visibleClues.stream().filter(clue ->
@@ -750,6 +754,8 @@ public class ClueDetailsParentPanel extends PluginPanel
 		JMenuItem addItemToClues = new PopupMenuItem("Add items");
 		addItemToClues.addActionListener(event ->
 		{
+			// The picker is modeless, so apply to the clues filtered when it was opened
+			List<Clues> visibleClues = getVisibleClues();
 			ItemPickerDialog itemPicker = getItemPicker("Select items to add");
 			itemPicker.setOnConfirm(selectedItems ->
 			{
@@ -760,7 +766,7 @@ public class ClueDetailsParentPanel extends PluginPanel
 				);
 				if (confirm == 0)
 				{
-					for (Clues clue : getVisibleClues())
+					for (Clues clue : visibleClues)
 					{
 						for (ItemDetails item : selectedItems)
 						{
@@ -793,7 +799,7 @@ public class ClueDetailsParentPanel extends PluginPanel
 				);
 				if (confirm == 0)
 				{
-					for (Clues clue : getVisibleClues())
+					for (Clues clue : visibleClues)
 					{
 						for (ItemDetails item : selectedItems)
 						{
@@ -1110,7 +1116,6 @@ public class ClueDetailsParentPanel extends PluginPanel
 		);
 
 		final JDialog dialog = new JDialog();
-		dialog.setLocationRelativeTo(plugin.getPanel());
 		dialog.setTitle("Replace");
 		dialog.setModal(true);
 		dialog.setContentPane(optionPane);
@@ -1118,9 +1123,13 @@ public class ClueDetailsParentPanel extends PluginPanel
 		{
 			if (dialog.isVisible() && (e.getSource() == optionPane))
 			{
-				int value = (Integer) optionPane.getValue();
+				Object selectedValue = optionPane.getValue();
+				if (!(selectedValue instanceof Integer))
+				{
+					return;
+				}
 
-				switch (value)
+				switch ((Integer) selectedValue)
 				{
 					case JOptionPane.ERROR:
 						return;
@@ -1142,11 +1151,14 @@ public class ClueDetailsParentPanel extends PluginPanel
 			}
 		});
 		dialog.pack();
+		dialog.setLocationRelativeTo(plugin.getPanel());
 		dialog.setVisible(true);
+		dialog.dispose();
 
-		int confirm = (Integer) optionPane.getValue();
+		// Closing the dialog with its window button leaves no option selected
+		Object confirm = optionPane.getValue();
 
-		if (confirm == JOptionPane.OK_OPTION)
+		if (confirm instanceof Integer && (Integer) confirm == JOptionPane.OK_OPTION)
 		{
 			String findText = findField.getText();
 			String replaceText = replaceField.getText();

@@ -31,6 +31,7 @@ import com.google.gson.Gson;
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -80,8 +81,6 @@ import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.events.InfoBoxMenuClicked;
 import net.runelite.client.events.PluginMessage;
-import net.runelite.client.game.chatbox.ChatboxItemSearch;
-import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigManager;
@@ -153,9 +152,6 @@ public class ClueDetailsPlugin extends Plugin
 	private ClientToolbar clientToolbar;
 
 	@Inject
-	private ChatboxPanelManager chatboxPanelManager;
-
-	@Inject
 	private ClueDetailsSharingManager clueDetailsSharingManager;
 
 	@Inject
@@ -207,10 +203,6 @@ public class ClueDetailsPlugin extends Plugin
 
 	@Inject
 	@Getter
-	private ChatboxItemSearch itemSearch;
-
-	@Inject
-	@Getter
 	private Notifier notifier;
 
 	@Inject
@@ -256,8 +248,9 @@ public class ClueDetailsPlugin extends Plugin
 
 	private final HashSet<String> validFairyRings = new HashSet<>();
 
+	// Built on the client thread and read from the Swing thread, so it is only ever replaced whole
 	@Getter
-	private final List<ItemDetails> allItems = new ArrayList<>();
+	private volatile List<ItemDetails> allItems = List.of();
 
 	@Override
 	protected void startUp() throws Exception
@@ -1032,22 +1025,32 @@ public class ClueDetailsPlugin extends Plugin
 
 	private void populateAllItems()
 	{
-		int maxId = client.getItemCount();
+		allItems = List.of();
 
 		clientThread.invoke(() ->
 		{
+			// Item definitions aren't available until the game cache has loaded
+			if (client.getGameState().ordinal() < GameState.LOGIN_SCREEN.ordinal())
+			{
+				return false;
+			}
+
+			List<ItemDetails> items = new ArrayList<>();
+			int maxId = client.getItemCount();
 			for (int id = 0; id < maxId; id++)
 			{
 				ItemComposition comp = itemManager.getItemComposition(id);
-				// TODO: actually filter out junk items
-				if (comp.getName() != null && comp.getNote() == -1 && comp.getPlaceholderTemplateId() == -1)
+				String name = comp.getName();
+				// Unnamed items report the literal name "null"
+				if (name != null && !name.equalsIgnoreCase("null") && comp.getNote() == -1 && comp.getPlaceholderTemplateId() == -1)
 				{
-//					log.debug(String.valueOf(id));
-					allItems.add(new ItemDetails(id, comp.getName(), new ImageIcon(itemManager.getImage(id))));
+					items.add(new ItemDetails(id, name, new ImageIcon(itemManager.getImage(id))));
 				}
 			}
-		});
 
-		allItems.sort(Comparator.comparing(ItemDetails::getName));
+			items.sort(Comparator.comparing(ItemDetails::getName));
+			allItems = Collections.unmodifiableList(items);
+			return true;
+		});
 	}
 }

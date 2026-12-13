@@ -9,6 +9,8 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -36,6 +38,16 @@ class ItemPickerDialog extends JDialog
 
         setResizable(false);
         setSize(FRAME_WIDTH, FRAME_HEIGHT);
+        // Each picker holds a table over the full item list, so release it once closed
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        addWindowListener(new WindowAdapter()
+        {
+            @Override
+            public void windowClosing(WindowEvent e)
+            {
+                cancel();
+            }
+        });
 
         JPanel content = new JPanel(new BorderLayout(0, 10));
         content.setBorder(new EmptyBorder(15, 15, 15, 15));
@@ -113,11 +125,16 @@ class ItemPickerDialog extends JDialog
         JButton confirmButton = new JButton("Confirm");
         confirmButton.addActionListener(e ->
         {
+            List<ItemDetails> selectedItems = new ArrayList<>(itemTable.getSelectedItems());
+            if (selectedItems.isEmpty())
+            {
+                return;
+            }
+            dispose();
             if (onConfirm != null)
             {
-                onConfirm.accept(new ArrayList<>(itemTable.getSelectedItems()));
+                onConfirm.accept(selectedItems);
             }
-            setVisible(false);
         });
         bottomPanel.add(confirmButton);
         confirmButton.setEnabled(false);
@@ -128,14 +145,19 @@ class ItemPickerDialog extends JDialog
         JButton cancelButton = new JButton("Cancel");
         cancelButton.addActionListener(e ->
         {
-            if (onCancel != null)
-            {
-                onCancel.accept(new ArrayList<>(itemTable.getSelectedItems()));
-            }
-            setVisible(false);
+            cancel();
+            dispose();
         });
         bottomPanel.add(cancelButton);
         return bottomPanel;
+    }
+
+    private void cancel()
+    {
+        if (onCancel != null)
+        {
+            onCancel.accept(new ArrayList<>(itemTable.getSelectedItems()));
+        }
     }
 
     private void onSearchTextChanged()
