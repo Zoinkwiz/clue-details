@@ -1044,7 +1044,7 @@ public class ClueDetailsPlugin extends Plugin
 				// Unnamed items report the literal name "null"
 				if (name != null && !name.equalsIgnoreCase("null") && comp.getNote() == -1 && comp.getPlaceholderTemplateId() == -1)
 				{
-					items.add(new ItemDetails(id, name, new ImageIcon(itemManager.getImage(id))));
+					items.add(new ItemDetails(id, name, itemManager::getImage));
 				}
 			}
 

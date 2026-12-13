@@ -62,7 +62,7 @@ class ItemTableCellRenderer extends JPanel implements TableCellRenderer
         {
             ItemDetails details = (ItemDetails) value;
             String name = details.getName();
-            ImageIcon icon = details.getIcon();
+            ImageIcon icon = details.getIcon(table::repaint);
             nameLabel.setText(name);
             iconLabel.setIcon(icon);
             idLabel.setText(String.format("(ID: %d)", details.getId()));
