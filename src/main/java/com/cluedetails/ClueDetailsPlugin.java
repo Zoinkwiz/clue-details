@@ -24,6 +24,7 @@
  */
 package com.cluedetails;
 
+import com.cluedetails.bank.banktab.ClueBankTab;
 import com.cluedetails.panels.ClueDetailsParentPanel;
 import com.cluedetails.panels.ItemDetails;
 import com.cluedetails.tools.ClueDetailsWorldMapPoint;
@@ -90,7 +91,9 @@ import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDependency;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.banktags.BankTagsPlugin;
 import net.runelite.client.plugins.cluescrolls.clues.hotcold.HotColdLocation;
 import net.runelite.client.plugins.fairyring.FairyRing;
 import net.runelite.client.ui.ClientToolbar;
@@ -108,6 +111,7 @@ import net.runelite.client.util.ImageUtil;
 		description = "Provides details and highlighting for clues on the floor",
 		tags = {"clue", "overlay"}
 )
+@PluginDependency(BankTagsPlugin.class)
 public class ClueDetailsPlugin extends Plugin
 {
 	@Inject
@@ -188,6 +192,10 @@ public class ClueDetailsPlugin extends Plugin
 
 	@Getter
 	@Inject
+	private ClueBankTab clueBankTab;
+
+	@Getter
+	@Inject
 	private CluePreferenceManager cluePreferenceManager;
 
 	@Inject
@@ -260,6 +268,9 @@ public class ClueDetailsPlugin extends Plugin
 		clueSaver.startUp();
 		clueGroundManager.startUp();
 
+		clueBankTab.startUp();
+		clueBankTab.register(eventBus);
+
 		Clues.rebuildFilteredCluesCache();
 
 		populateValidFairyRings();
@@ -288,6 +299,9 @@ public class ClueDetailsPlugin extends Plugin
 		shutDownOverlays();
 
 		clueGroundManager.shutDown();
+
+		clueBankTab.unregister(eventBus);
+		clueBankTab.shutDown();
 
 		clientToolbar.removeNavigation(navButton);
 
@@ -359,6 +373,7 @@ public class ClueDetailsPlugin extends Plugin
 			itemsOverlay.invalidateCache();
 			clueInventoryManager.updateInventory(event.getItemContainer());
 			clueSaver.scanInventory();
+			clueBankTab.refreshBankTab();
 		}
 		else if (event.getContainerId() == InventoryID.BANK.getId())
 		{
@@ -580,6 +595,7 @@ public class ClueDetailsPlugin extends Plugin
 		{
 			Clues.rebuildFilteredCluesCache();
 			clueInventoryManager.updateLastInventoryRefreshTime();
+			clueBankTab.refreshBankTab();
 		}
 
 		if (event.getGroup().equals("clue-details-color")
@@ -589,6 +605,12 @@ public class ClueDetailsPlugin extends Plugin
 			|| event.getKey().equals("colorInventoryClueItems"))
 		{
 			itemsOverlay.invalidateCache();
+		}
+
+		if (event.getGroup().equals("clue-details-items")
+			|| event.getGroup().equals("clue-details-text"))
+		{
+			clueBankTab.refreshBankTab();
 		}
 
 		if (event.getGroup().equals(config.CLUE_WIDGETS_CONFIG)
@@ -625,6 +647,23 @@ public class ClueDetailsPlugin extends Plugin
 			{
 				clientToolbar.removeNavigation(navButton);
 			}
+		}
+
+		if ("showClueBankTab".equals(event.getKey()))
+		{
+			if ("true".equals(event.getNewValue()))
+			{
+				clueBankTab.startUp();
+			}
+			else
+			{
+				clueBankTab.shutDown();
+			}
+		}
+
+		if ("includeBankCluesInBankTab".equals(event.getKey()))
+		{
+			clueBankTab.refreshBankTab();
 		}
 
 		// Reset clueGroundTimers when showGroundClueTimers toggled off
