@@ -67,7 +67,6 @@ class Potion
 @Slf4j
 public class PotionStorage
 {
-	static final int VIAL_IDX = 514;
 	static final int COMPONENTS_PER_POTION = 5;
 
 	private final Client client;
@@ -233,7 +232,11 @@ public class PotionStorage
 		return 0;
 	}
 
-	int find(int itemId)
+	/**
+	 * Returns the index of the potion store widget to click to withdraw the given item, or -1 if
+	 * it isn't stored.
+	 */
+	int getChildIdx(int itemId)
 	{
 		if (potions == null)
 		{
@@ -242,7 +245,8 @@ public class PotionStorage
 
 		if (itemId == ItemID.VIAL_EMPTY)
 		{
-			return VIAL_IDX;
+			// Vials are the last entry in potions, and their withdraw widget comes after all of the potions'
+			return count(itemId) > 0 ? (potions.length - 1) * COMPONENTS_PER_POTION + 4 : -1;
 		}
 
 		int potionIdx = 0;
@@ -251,7 +255,7 @@ public class PotionStorage
 			++potionIdx;
 			if (potion != null && potion.itemId == itemId)
 			{
-				return potionIdx - 1;
+				return (potionIdx - 1) * COMPONENTS_PER_POTION;
 			}
 		}
 		return -1;
@@ -260,7 +264,7 @@ public class PotionStorage
 	/**
 	 * Given a candidate potion item id (e.g. a clue's configured dose), returns whatever dose of
 	 * that potion is actually in storage, since the store only tracks one dose at a time and
-	 * {@link #count(int)}/{@link #find(int)} won't match a different one. Returns itemId unchanged
+	 * {@link #count(int)}/{@link #getChildIdx(int)} won't match a different one. Returns itemId unchanged
 	 * if it isn't a tracked potion.
 	 */
 	public int resolveActualItemId(int itemId)

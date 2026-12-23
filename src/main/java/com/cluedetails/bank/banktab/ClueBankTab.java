@@ -59,8 +59,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 
-import static com.cluedetails.bank.banktab.PotionStorage.COMPONENTS_PER_POTION;
-import static com.cluedetails.bank.banktab.PotionStorage.VIAL_IDX;
 import static net.runelite.client.plugins.banktags.BankTagsPlugin.*;
 
 /**
@@ -140,6 +138,11 @@ public class ClueBankTab
 	private void initAndUpdateVisibility()
 	{
 		clueBankTabInterface.init();
+		if (!clueBankTabInterface.isHidden())
+		{
+			// Potions aren't tracked while the filter is disabled, so catch up if enabled with the bank open.
+			potionStorage.updateCachedPotions = true;
+		}
 		clueBankTabInterface.updateVisibility(!clueBankTagService.getBankTabSections().isEmpty());
 	}
 
@@ -202,7 +205,10 @@ public class ClueBankTab
 			// from bankmain_finishbuilding for the layout. Instead, we record all of the potions on client tick,
 			// which is after this is run, but before the var/inv transmit listeners run, so that we will have
 			// them by the time the inv transmit listener runs.
-			potionStorage.updateCachedPotions = true;
+			if (config.showClueBankTab())
+			{
+				potionStorage.updateCachedPotions = true;
+			}
 
 			if (clueBankTabInterface.isClueTabActive())
 			{
@@ -268,24 +274,18 @@ public class ClueBankTab
 			{
 				ItemContainer bank = client.getItemContainer(InventoryID.BANK);
 				int idx = bank.find(w.getItemId());
-				if (idx > -1 && menu.getParam0() != idx)
+				if (idx > -1)
 				{
 					menu.setParam0(idx);
 					return;
 				}
 
-				idx = potionStorage.find(w.getItemId());
-				if (idx == VIAL_IDX)
+				idx = potionStorage.getChildIdx(w.getItemId());
+				if (idx > -1)
 				{
 					potionStorage.prepareWidgets();
 					menu.setParam1(InterfaceID.Bankmain.POTIONSTORE_ITEMS);
-					menu.setParam0(VIAL_IDX);
-				}
-				else if (idx > -1)
-				{
-					potionStorage.prepareWidgets();
-					menu.setParam1(InterfaceID.Bankmain.POTIONSTORE_ITEMS);
-					menu.setParam0(idx * COMPONENTS_PER_POTION);
+					menu.setParam0(idx);
 				}
 			}
 		}
@@ -429,6 +429,49 @@ public class ClueBankTab
 		return bank.count(itemId) + potionStorage.count(itemId);
 	}
 
+	/**
+	 * Builds the bank item menu options, indexed by op. The server acts on the op index rather than the
+	 * text, so each option has a fixed slot, and unavailable options must leave their slot empty (null).
+	 */
+	static String[] getWithdrawActions(int quantityType, int requestQty, boolean canConfigureCharges, boolean canPlaceholder, boolean canExamine)
+	{
+		// ~script2759
+		String suffix;
+		switch (quantityType)
+		{
+			default:
+				suffix = "1";
+				break;
+			case 1:
+				suffix = "5";
+				break;
+			case 2:
+				suffix = "10";
+				break;
+			case 3:
+				suffix = Integer.toString(Math.max(1, requestQty));
+				break;
+			case 4:
+				suffix = "All";
+				break;
+		}
+
+		// ~script669
+		String[] actions = new String[11];
+		actions[0] = "Withdraw-" + suffix;
+		if (quantityType != 0) actions[1] = "Withdraw-1";
+		actions[2] = "Withdraw-5";
+		actions[3] = "Withdraw-10";
+		if (requestQty > 0) actions[4] = "Withdraw-" + requestQty;
+		actions[5] = "Withdraw-X";
+		actions[6] = "Withdraw-All";
+		actions[7] = "Withdraw-All-but-1";
+		if (canConfigureCharges) actions[8] = "Configure-Charges";
+		if (canPlaceholder) actions[9] = "Placeholder";
+		if (canExamine) actions[10] = "Examine";
+		return actions;
+	}
+
 	private void drawItem(Widget c, int item, ItemContainer bank, BankTabItem bankTabItem)
 	{
 		if (item > -1 && item != ItemID.BANK_FILLER)
@@ -470,62 +513,18 @@ public class ClueBankTab
 			{
 				int quantityType = client.getVarbitValue(VarbitID.BANK_QUANTITY_TYPE);
 				int requestQty = client.getVarbitValue(VarbitID.BANK_REQUESTEDQUANTITY);
-				// ~script2759
-				String suffix;
-				switch (quantityType)
+				boolean canConfigureCharges = !isPotStorage
+					&& client.getVarbitValue(VarbitID.BANK_BANKOPS_TOGGLE_ON) == 1
+					&& def.getIntValue(ParamID.BANK_AUTOCHARGE) != -1;
+				boolean canPlaceholder = !isPotStorage && client.getVarbitValue(VarbitID.BANK_LEAVEPLACEHOLDERS) == 0;
+
+				String[] actions = getWithdrawActions(quantityType, requestQty, canConfigureCharges, canPlaceholder, !isPotStorage);
+				for (int i = 0; i < actions.length; i++)
 				{
-					default:
-						suffix = "1";
-						break;
-					case 1:
-						suffix = "5";
-						break;
-					case 2:
-						suffix = "10";
-						break;
-					case 3:
-						suffix = Integer.toString(Math.max(1, requestQty));
-						break;
-					case 4:
-						suffix = "All";
-						break;
-				}
-				// ~script669
-				int opIdx = 0;
-				c.setAction(opIdx++, "Withdraw-" + suffix);
-				if (quantityType != 0)
-				{
-					c.setAction(opIdx++, "Withdraw-1");
-				}
-				if (quantityType != 1)
-				{
-					c.setAction(opIdx++, "Withdraw-5");
-				}
-				if (quantityType != 2)
-				{
-					c.setAction(opIdx++, "Withdraw-10");
-				}
-				if (quantityType != 3 && requestQty > 0)
-				{
-					c.setAction(opIdx++, "Withdraw-" + requestQty);
-				}
-				c.setAction(opIdx++, "Withdraw-X");
-				if (quantityType != 4)
-				{
-					c.setAction(opIdx++, "Withdraw-All");
-				}
-				c.setAction(opIdx++, "Withdraw-All-but-1");
-				if (!isPotStorage && client.getVarbitValue(VarbitID.BANK_BANKOPS_TOGGLE_ON) == 1 && def.getIntValue(ParamID.BANK_AUTOCHARGE) != -1)
-				{
-					c.setAction(opIdx++, "Configure-Charges");
-				}
-				if (!isPotStorage && client.getVarbitValue(VarbitID.BANK_LEAVEPLACEHOLDERS) == 0)
-				{
-					c.setAction(opIdx++, "Placeholder");
-				}
-				if (!isPotStorage)
-				{
-					c.setAction(9, "Examine");
+					if (actions[i] != null)
+					{
+						c.setAction(i, actions[i]);
+					}
 				}
 				c.setOpacity(0);
 			}

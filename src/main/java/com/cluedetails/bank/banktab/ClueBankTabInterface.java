@@ -38,6 +38,7 @@ import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetType;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.plugins.bank.BankSearch;
+import net.runelite.client.plugins.banktags.BankTagsService;
 import net.runelite.client.util.ImageUtil;
 
 import javax.inject.Inject;
@@ -77,13 +78,15 @@ public class ClueBankTabInterface
 	private final Client client;
 	private final ClientThread clientThread;
 	private final BankSearch bankSearch;
+	private final BankTagsService bankTagsService;
 	private final BufferedImage clueIcon;
 
 	@Inject
-	public ClueBankTabInterface(Client client, ClientThread clientThread, BankSearch bankSearch)
+	public ClueBankTabInterface(Client client, ClientThread clientThread, BankSearch bankSearch, BankTagsService bankTagsService)
 	{
 		this.client = client;
 		this.bankSearch = bankSearch;
+		this.bankTagsService = bankTagsService;
 		this.clientThread = clientThread;
 		this.clueIcon = ImageUtil.loadImageResource(getClass(), "/icon.png");
 	}
@@ -245,6 +248,12 @@ public class ClueBankTabInterface
 		}
 		else
 		{
+			// Bank Tags closes its own tab when our button is clicked, but doesn't know about the hotkey.
+			if (bankTagsService.getActiveBankTag() != null)
+			{
+				bankTagsService.closeBankTag();
+			}
+
 			activateTab(wasInPotionStorage);
 			// openTag will reset and relayout
 		}

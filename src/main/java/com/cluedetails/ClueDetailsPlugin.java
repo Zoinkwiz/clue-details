@@ -88,7 +88,9 @@ import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDependency;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.banktags.BankTagsPlugin;
 import net.runelite.client.plugins.cluescrolls.clues.hotcold.HotColdLocation;
 import net.runelite.client.plugins.fairyring.FairyRing;
 import net.runelite.client.ui.ClientToolbar;
@@ -106,6 +108,7 @@ import net.runelite.client.util.ImageUtil;
 		description = "Provides details and highlighting for clues on the floor",
 		tags = {"clue", "overlay"}
 )
+@PluginDependency(BankTagsPlugin.class)
 public class ClueDetailsPlugin extends Plugin
 {
 	@Inject
@@ -602,7 +605,8 @@ public class ClueDetailsPlugin extends Plugin
 			itemsOverlay.invalidateCache();
 		}
 
-		if (event.getGroup().equals("clue-details-items"))
+		if (event.getGroup().equals("clue-details-items")
+			|| event.getGroup().equals("clue-details-text"))
 		{
 			clueBankTab.refreshBankTab();
 		}

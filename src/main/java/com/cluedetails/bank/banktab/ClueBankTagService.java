@@ -37,6 +37,8 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -47,6 +49,7 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.ItemVariationMapping;
 import org.apache.commons.text.WordUtils;
 
 /**
@@ -57,6 +60,9 @@ import org.apache.commons.text.WordUtils;
 @Singleton
 public class ClueBankTagService
 {
+	// e.g. "Prayer potion(4)" or "Ring of wealth (5)"
+	private static final Pattern DOSED_NAME = Pattern.compile("(.+?) ?\\((\\d+)\\)");
+
 	@Inject
 	private ClueDetailsPlugin plugin;
 
@@ -170,7 +176,7 @@ public class ClueBankTagService
 		sections.add(section);
 	}
 
-	// Substitute the actual stored dose if the configured one is only in potion storage.
+	// If the configured item isn't in the bank, substitute the dose in potion storage, or else another dose/charge in the bank.
 	private int resolveDisplayItemId(int itemId)
 	{
 		ItemContainer bank = client.getItemContainer(InventoryID.BANK);
@@ -178,7 +184,43 @@ public class ClueBankTagService
 		{
 			return itemId;
 		}
-		return potionStorage.resolveActualItemId(itemId);
+
+		int storedItemId = potionStorage.resolveActualItemId(itemId);
+		if (bank == null || storedItemId != itemId || potionStorage.count(itemId) > 0)
+		{
+			return storedItemId;
+		}
+		return findOtherDoseInBank(bank, itemId);
+	}
+
+	// Returns the banked item with the most doses/charges that otherwise matches itemId, or itemId if there is none.
+	private int findOtherDoseInBank(ItemContainer bank, int itemId)
+	{
+		Matcher wanted = DOSED_NAME.matcher(itemManager.getItemComposition(itemId).getName());
+		if (!wanted.matches()) return itemId;
+
+		int bestItemId = itemId;
+		int bestDose = 0;
+		for (Item item : bank.getItems())
+		{
+			if (item.getQuantity() <= 0
+				|| ItemVariationMapping.map(item.getId()) != ItemVariationMapping.map(itemId))
+			{
+				continue;
+			}
+
+			// Variations also include uncharged and otherwise different items, so check the name too.
+			Matcher banked = DOSED_NAME.matcher(itemManager.getItemComposition(item.getId()).getName());
+			if (!banked.matches() || !banked.group(1).equals(wanted.group(1))) continue;
+
+			int dose = Integer.parseInt(banked.group(2));
+			if (dose > bestDose)
+			{
+				bestDose = dose;
+				bestItemId = item.getId();
+			}
+		}
+		return bestItemId;
 	}
 
 	private String getSectionName(ClueInstance instance)

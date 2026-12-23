@@ -158,6 +158,43 @@ public class ClueBankTagServiceTest
 		assertTrue(service.getBankTabSections().isEmpty());
 	}
 
+	@Test
+	void configuredDoseNotInBank_showsHighestOtherDoseInBank()
+	{
+		stubItemName(ItemID.PRAYER_POTION4, "Prayer potion(4)");
+		stubItemName(ItemID.PRAYER_POTION3, "Prayer potion(3)");
+		stubItemName(ItemID.PRAYER_POTION2, "Prayer potion(2)");
+		stubBankContents(ItemID.PRAYER_POTION2, ItemID.PRAYER_POTION3);
+
+		assertEquals(ItemID.PRAYER_POTION3, getDisplayedItemFor(ItemID.PRAYER_POTION4));
+	}
+
+	@Test
+	void unchargedVariantInBank_isNotSubstituted()
+	{
+		stubItemName(ItemID.AMULET_OF_GLORY4, "Amulet of glory(4)");
+		stubItemName(ItemID.AMULET_OF_GLORY, "Amulet of glory");
+		stubBankContents(ItemID.AMULET_OF_GLORY);
+
+		assertEquals(ItemID.AMULET_OF_GLORY4, getDisplayedItemFor(ItemID.AMULET_OF_GLORY4));
+	}
+
+	private int getDisplayedItemFor(int configuredItemId)
+	{
+		when(configManager.getConfiguration(ClueDetailsConfig.CLUE_ITEMS_CONFIG, "0")).thenReturn("[" + configuredItemId + "]");
+		when(clueInventoryManager.getCluesInInventory()).thenReturn(Set.of(ItemID.CLUE_SCROLL_BEGINNER));
+		when(clueInventoryManager.getClueByClueItemId(ItemID.CLUE_SCROLL_BEGINNER))
+			.thenReturn(new ClueInstance(List.of(0), ItemID.CLUE_SCROLL_BEGINNER));
+		return service.getBankTabSections().get(0).getItems().get(0).getItemId();
+	}
+
+	private void stubItemName(int itemId, String name)
+	{
+		ItemComposition composition = mock(ItemComposition.class);
+		when(composition.getName()).thenReturn(name);
+		when(itemManager.getItemComposition(itemId)).thenReturn(composition);
+	}
+
 	private void stubBankContents(int... itemIds)
 	{
 		ItemContainer bank = mock(ItemContainer.class);
@@ -166,6 +203,7 @@ public class ClueBankTagServiceTest
 		{
 			Item item = mock(Item.class);
 			when(item.getId()).thenReturn(itemIds[i]);
+			when(item.getQuantity()).thenReturn(1);
 			items[i] = item;
 		}
 		when(bank.getItems()).thenReturn(items);
