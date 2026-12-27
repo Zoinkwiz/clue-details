@@ -8,6 +8,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.ui.components.IconTextField;
@@ -38,8 +40,16 @@ public class ClueDetailsPanelFilteringTest
 				IconTextField search = (IconTextField) field(panel, "searchBar");
 				search.setText("does-not-match-any-clue");
 				assertTrue(panel.getVisibleClues().isEmpty());
+				JScrollPane container = (JScrollPane) field(panel, "scrollableContainer");
+				JTextArea message = (JTextArea) field(panel, "emptyListMessage");
+				assertSame(message, container.getViewport().getView());
+				assertTrue(message.getText().contains("Only show marked clues in the sidebar"));
+				assertTrue(message.getText().contains("Search: does-not-match-any-clue"));
+				assertTrue(message.getText().contains("Tier: Beginner"));
+				assertTrue(message.getText().contains("Region: Misthalin"));
 				search.setText(selected.getClueID().toString());
 				assertEquals(List.of(selected), panel.getVisibleClues());
+				assertSame(field(panel, "clueTable"), container.getViewport().getView());
 			}
 			catch (Exception e)
 			{

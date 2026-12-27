@@ -91,6 +91,9 @@ public class ClueDetailsParentPanel extends PluginPanel
 
 	private final JScrollPane scrollableContainer;
 
+	// Shown in place of the table when there are no clues to list
+	private final JTextArea emptyListMessage = JGenerator.makeJTextArea();
+
 	private final JPanel allDropdownSections = new JPanel();
 
 	private static final ImageIcon RESET_ICON;
@@ -166,6 +169,7 @@ public class ClueDetailsParentPanel extends PluginPanel
 		// Filters
 		setupFilters();
 
+		emptyListMessage.setBorder(new EmptyBorder(10, 10, 10, 10));
 		scrollableContainer = new JScrollPane(clueTable);
 		scrollableContainer.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
@@ -928,6 +932,42 @@ public class ClueDetailsParentPanel extends PluginPanel
 		}
 
 		updateClueList(filteredItems);
+		updateEmptyListMessage(filteredItems.isEmpty() ? getEmptyListReason(searchText) : null);
+	}
+
+	private String getEmptyListReason(String searchText)
+	{
+		StringBuilder reason = new StringBuilder("No clues match your current filters:");
+		if (config.onlyShowMarkedClues())
+		{
+			reason.append("\n\n- \"Only show marked clues in the sidebar\" is on in the plugin settings");
+		}
+		if (!searchText.isBlank())
+		{
+			reason.append("\n\n- Search: ").append(searchText.trim());
+		}
+		if (config.filterListByTier() != ClueTierFilter.SHOW_ALL)
+		{
+			reason.append("\n\n- Tier: ").append(config.filterListByTier().getDisplayName());
+		}
+		if (config.filterListByRegion() != ClueRegionFilter.SHOW_ALL)
+		{
+			reason.append("\n\n- Region: ").append(config.filterListByRegion().getDisplayName());
+		}
+		return reason.toString();
+	}
+
+	private void updateEmptyListMessage(String message)
+	{
+		// The list is first built before the container exists, and before any clues have loaded
+		if (scrollableContainer == null) return;
+
+		emptyListMessage.setText(message);
+		Component view = message == null ? clueTable : emptyListMessage;
+		if (scrollableContainer.getViewport().getView() != view)
+		{
+			scrollableContainer.setViewportView(view);
+		}
 	}
 
 	private void onSearchBarChanged()
